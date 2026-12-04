@@ -282,26 +282,18 @@ function shapePath(t, s=1){
   if(t==="bitter"){ return poly([[0,-R*1.08],[R*1.0,R*0.74],[-R*1.0,R*0.74]]); }
   /* umami */ { const p=[]; for(let i=0;i<96;i++){ const ang=i/96*Math.PI*2; const r=R*(0.9+0.12*Math.cos(ang*7)); p.push([Math.cos(ang)*r,Math.sin(ang)*r]); } return poly(p); }
 }
-function spikesPath(main){
-  // erratic spikes = spicy: uneven lengths and angles, a few forked tips (seeded per taste so sprites cache)
-  let seed=({sweet:7,salty:38,sour:69,bitter:100,umami:131})[main]||7; const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
-  const base = main==="salty"? 44 : main==="bitter"? 38 : 46; const out=[];
-  const n=11+Math.floor(r()*4);
-  for(let i=0;i<n;i++){ const a=(i/n)*Math.PI*2+(r()-0.5)*0.45, L=base+8+r()*14+(r()<0.25?5:0), w=0.07+r()*0.07, b0=base*0.85, ta=a+(r()-0.5)*0.12;
-    const p=[[Math.cos(a-w)*b0,Math.sin(a-w)*b0],[Math.cos(ta)*L,Math.sin(ta)*L],[Math.cos(a+w)*b0,Math.sin(a+w)*b0]];
-    if(r()<0.3){ const L2=L*0.82, a2=a+w*1.6; p.splice(2,0,[Math.cos(a+w*0.6)*(b0+6),Math.sin(a+w*0.6)*(b0+6)],[Math.cos(a2)*L2,Math.sin(a2)*L2]); }
-    out.push(poly(p)); }
-  return out.join(" ");
-}
+// spicy = the shape shrinks a touch and gets a thin maroon ring around it, with a small gap between
+const SPICY="#7A1420";
 function glyphLayers(e, bg="#F3EFE6"){
   const col=(EMOTIONS[e.emotion]||EMOTIONS.happy).color;
   const tastes=(e.tastes&&e.tastes.length?e.tastes:["sweet"]); const main=tastes[0];
   const L=[];
-  if(e.spicy) L.push({d:spikesPath(main), fill:col});
-  if(e.ate===false){ L.push({d:shapePath(main,0.93), fill:bg}); L.push({d:shapePath(main,0.95), stroke:col, w:5}); }
-  else L.push({d:shapePath(main), fill:col});
+  const m = e.spicy ? 0.72 : 1;
+  if(e.spicy) L.push({d:shapePath(main,1.0), stroke:SPICY, w:4});
+  if(e.ate===false){ L.push({d:shapePath(main,0.93*m), fill:bg}); L.push({d:shapePath(main,0.95*m), stroke:col, w:5}); }
+  else L.push({d:shapePath(main,m), fill:col});
   const inner = e.ate===false ? col : (isDark(col)? "rgba(255,255,255,.85)" : "rgba(29,27,24,.55)");
-  tastes.slice(1,3).forEach((t,i)=>{ L.push({d:shapePath(t, i===0?0.52:0.28), stroke:inner, w:4}); });
+  tastes.slice(1,3).forEach((t,i)=>{ L.push({d:shapePath(t, (i===0?0.52:0.28)*m), stroke:inner, w:4}); });
   return L;
 }
 function isDark(h){ const c=hex(h); return (0.299*c[0]+0.587*c[1]+0.114*c[2])<120; }
@@ -504,7 +496,7 @@ function layoutMobile(byDay){
   if(view==="day"){
     const k=ymd(focus), list=byDay.get(k)||[]; const lx=58, cx=lx+44;
     for(let h=0;h<=24;h+=3) guides.push({type:"hrow", y:top+span*h/24, x0:lx, x1:W-14, label:hourLabel(h)});
-    const pts=list.map(it=>{ const rr=radiusFor(it.e.intensity,11,3.5); return {it, rr, r:rr*(it.e.spicy?1.3:1.05), x0:top+span*it.e.time/1440}; });
+    const pts=list.map(it=>{ const rr=radiusFor(it.e.intensity,11,3.5); return {it, rr, r:rr*(it.e.spicy?1.12:1.05), x0:top+span*it.e.time/1440}; });
     spreadOnLine(pts,4).forEach(p=>{ p.it.tx=cx; p.it.ty=p.x; p.it.tr=p.rr; p.it.ta=1; });
     if(list.length<=16) list.forEach(it=>guides.push({type:"ilabel", it}));
     if(!list.length) guides.push({type:"empty", text:source==="mine"?"Nothing logged this day":"No cravings this day yet"});
@@ -515,7 +507,7 @@ function layoutMobile(byDay){
     for(let i=0;i<7;i++){ const d=addDays(ws,i), k=ymd(d), cx=lx+colW*(i+0.5);
       guides.push({type:"colhead", x:cx, y:top-26, a:d.toLocaleDateString("en-US",{weekday:"narrow"}), b:String(d.getDate()), today:k===ymd(new Date())});
       const list=byDay.get(k)||[];
-      const pts=list.map(it=>{ const rr=radiusFor(it.e.intensity,5,1.6); return {it, rr, r:rr*(it.e.spicy?1.3:1.05), x0:top+span*it.e.time/1440}; });
+      const pts=list.map(it=>{ const rr=radiusFor(it.e.intensity,5,1.6); return {it, rr, r:rr*(it.e.spicy?1.12:1.05), x0:top+span*it.e.time/1440}; });
       spreadOnLine(pts,2).forEach(p=>{ p.it.tx=cx; p.it.ty=p.x; p.it.tr=p.rr; p.it.ta=1; });
       groups.push({x0:cx-colW/2, x1:cx+colW/2, y0:top-44, y1:bot, date:k, kind:"day"});
     }
@@ -566,7 +558,7 @@ function layout(){
     const k=ymd(focus); const list=byDay.get(k)||[]; const cy=H*0.5;
     guides.push({type:"axis", y:cy, x0, x1});
     for(let h=0;h<=24;h+=3) guides.push({type:"tick", x:x0+xw*h/24, y:cy, label: h===0||h===24?"12 am":h===12?"noon":(h<12?h+" am":(h-12)+" pm")});
-    const pts=list.map(it=>{ const rr=radiusFor(it.e.intensity,16,6); return {it, rr, r:rr*(it.e.spicy?1.3:1.05), x0:x0+xw*it.e.time/1440}; });
+    const pts=list.map(it=>{ const rr=radiusFor(it.e.intensity,16,6); return {it, rr, r:rr*(it.e.spicy?1.12:1.05), x0:x0+xw*it.e.time/1440}; });
     spreadOnLine(pts, 4).forEach(p=>{ p.it.tx=p.x; p.it.ty=cy; p.it.tr=p.rr; p.it.ta=1; });
     if(!list.length) guides.push({type:"empty", text:source==="mine"?"Nothing logged this day":"No cravings this day yet"});
   }
@@ -577,7 +569,7 @@ function layout(){
     for(let i=0;i<7;i++){ const d=addDays(ws,i), k=ymd(d), y=top+rowH*(i+0.5);
       guides.push({type:"row", y, x0, x1, label: d.toLocaleDateString("en-US",{weekday:"short"})+" "+d.getDate(), today:k===ymd(new Date())});
       const list=byDay.get(k)||[];
-      const pts=list.map(it=>{ const rr=radiusFor(it.e.intensity,8,3); return {it, rr, r:rr*(it.e.spicy?1.3:1.05), x0:x0+xw*it.e.time/1440}; });
+      const pts=list.map(it=>{ const rr=radiusFor(it.e.intensity,8,3); return {it, rr, r:rr*(it.e.spicy?1.12:1.05), x0:x0+xw*it.e.time/1440}; });
       spreadOnLine(pts, 2).forEach(p=>{ p.it.tx=p.x; p.it.ty=y; p.it.tr=p.rr; p.it.ta=1; });
       groups.push({x0, x1, y0:y-rowH/2, y1:y+rowH/2, date:k, kind:"day"});
     }
@@ -790,7 +782,7 @@ function buildKey(){
   k.innerHTML=`<div class="khead"><span>Key <em>· click to filter</em></span><button id="clearF">clear</button></div>
     <div class="kt">Shape · taste</div>`+
     TASTES.map(t=>`<button class="krow" data-k="t" data-v="${t}">${demo(t)}<span>${label[t]}</span><b data-c="t:${t}"></b></button>`).join("")+
-    `<button class="krow" data-k="t" data-v="spicy">${demo("sweet",{spicy:true})}<span>Spicy (spikes)</span><b data-c="t:spicy"></b></button>
+    `<button class="krow" data-k="t" data-v="spicy">${demo("sweet",{spicy:true})}<span>Spicy (red ring)</span><b data-c="t:spicy"></b></button>
     <div class="kt" style="margin-top:12px">Colour · feeling</div>`+
     Object.entries(EMOTIONS).map(([key,e])=>`<button class="krow" data-k="e" data-v="${key}"><i style="background:${e.color}"></i><span>${e.label}</span><b data-c="e:${key}"></b></button>`).join("")+
     `<div class="kt" style="margin-top:12px">Also</div>
