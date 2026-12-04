@@ -203,7 +203,7 @@
       <label>Main taste<select name="main" id="mainSel"><option value="sweet">Sweet</option><option value="salty">Salty / savoury</option><option value="sour">Sour</option><option value="bitter">Bitter</option><option value="umami">Umami (mushroomy, soy, miso)</option></select></label>
       <label class="check" style="align-self:end;padding-bottom:9px"><input type="checkbox" name="spicy"> Spicy</label>
     </div>
-    <label>Also tastes of… (only if it's genuinely layered, like pad thai)<div class="tastes" id="tasteBoxes"></div></label>
+    <label>Also tastes of… (pick one, only if it's genuinely layered, like pad thai)<div class="tastes" id="tasteBoxes"></div></label>
     <div class="row2">
       <label>Date<input type="date" name="date"></label>
       <label>Time<input type="time" name="time"></label>
@@ -218,7 +218,7 @@
   <div id="pastePane" style="display:none">
     <p class="small" style="margin-bottom:8px">Copy the rows from your spreadsheet (including the header row) and paste them here. Columns it looks for:
       <code>date</code> <code>time</code> <code>food</code> <code>food type</code> <code>tastes</code> <code>spicy</code> <code>emotion</code> <code>intensity</code> <code>ate it</code> <code>what was happening</code>.
-      Tastes can be a list like <code>sweet, umami</code> (first = main shape). Spicy can be its own yes/no column or a word in tastes.</p>
+      Tastes can be up to two, like <code>sweet, umami</code> (first = main shape, second = the line inside). Spicy can be its own yes/no column or a word in tastes.</p>
     <textarea id="pasteBox" placeholder="date	time	food	food type	tastes	spicy	emotion	intensity	ate it	what was happening"></textarea>
     <div id="importMsg"></div>
     <div class="actions">
@@ -293,7 +293,7 @@ function glyphLayers(e, bg="#F3EFE6"){
   if(e.ate===false){ L.push({d:shapePath(main,0.93*m), fill:bg}); L.push({d:shapePath(main,0.95*m), stroke:col, w:5}); }
   else L.push({d:shapePath(main,m), fill:col});
   const inner = e.ate===false ? col : (isDark(col)? "rgba(255,255,255,.85)" : "rgba(29,27,24,.55)");
-  tastes.slice(1,3).forEach((t,i)=>{ L.push({d:shapePath(t, (i===0?0.52:0.28)*m), stroke:inner, w:4}); });
+  tastes.slice(1,2).forEach(t=>{ L.push({d:shapePath(t, 0.52*m), stroke:inner, w:4}); });
   return L;
 }
 function isDark(h){ const c=hex(h); return (0.299*c[0]+0.587*c[1]+0.114*c[2])<120; }
@@ -305,7 +305,7 @@ const SPRITES=new Map(), SPR=180;
 const cl=v=>v<0?0:v>255?255:v;
 function spriteFor(e){
   const t=(e.tastes&&e.tastes.length?e.tastes:["sweet"]);
-  const key=[t.slice(0,3).join("+"), e.spicy?1:0, e.ate===false?0:1, e.emotion].join("|");
+  const key=[t.slice(0,2).join("+"), e.spicy?1:0, e.ate===false?0:1, e.emotion].join("|");
   let sp=SPRITES.get(key); if(sp) return sp;
   const A=document.createElement("canvas"); A.width=A.height=SPR; const a=A.getContext("2d");
   a.translate(SPR/2,SPR/2); a.scale(SPR/150,SPR/150);
@@ -349,7 +349,7 @@ const API = {
   async everyone(){ const r=await fetch(CONFIG.url.replace(/\/$/,"")+"/rest/v1/public_cravings?select=*&order=date.asc,time_min.asc&limit=50000",{headers:this.headers()});
     if(!r.ok) throw new Error(await r.text()); return (await r.json()).map(fromRow); },
 };
-function fromRow(r){ return {id:r.id, date:String(r.date).slice(0,10), time:r.time_min, food:r.food, type:r.food_type||"—", tastes:(r.tastes&&r.tastes.length)?r.tastes:["sweet"],
+function fromRow(r){ return {id:r.id, date:String(r.date).slice(0,10), time:r.time_min, food:r.food, type:r.food_type||"—", tastes:(r.tastes&&r.tastes.length)?r.tastes.slice(0,2):["sweet"],
   spicy:!!r.spicy, emotion:EMOTIONS[r.emotion]?r.emotion:normEmotion(r.emotion), intensity:r.intensity||3, ate:r.ate!==false, story:r.story||""}; }
 function toRow(e){ return {date:e.date, time_min:e.time, food:e.food.slice(0,80), food_type:e.type, tastes:e.tastes, spicy:!!e.spicy, emotion:e.emotion, intensity:e.intensity, ate:e.ate!==false, story:(e.story||"").slice(0,400)}; }
 
@@ -786,7 +786,7 @@ function buildKey(){
     <div class="kt" style="margin-top:12px">Colour · feeling</div>`+
     Object.entries(EMOTIONS).map(([key,e])=>`<button class="krow" data-k="e" data-v="${key}"><i style="background:${e.color}"></i><span>${e.label}</span><b data-c="e:${key}"></b></button>`).join("")+
     `<div class="kt" style="margin-top:12px">Also</div>
-    <div class="knote2">${demo("salty",{tastes:["salty","sweet","umami"],emotion:"sad"})}<span>Lines inside = a genuinely layered dish (main taste outside)</span></div>
+    <div class="knote2">${demo("salty",{tastes:["salty","sweet"],emotion:"sad"})}<span>Line inside = a second taste in a layered dish (main taste outside)</span></div>
     <div class="knote2"><span class="sizes"><i></i><i></i><i></i></span><span>Bigger = stronger pull</span></div>
     <div class="knote2">${demo("sweet",{ate:false,emotion:"sad"})}<span>Hollow = wanted it, didn't eat it</span></div>
     <p class="knote">Shapes: taste–shape research (Velasco, Spence et al.): round reads sweet, angular reads sour, bitter, salty. Colours: 30-nation colour–emotion study (Jonauskaite et al., 2020); green, blue and orange are my own picks.</p>`;
@@ -832,6 +832,9 @@ const modal=document.getElementById("modal"), form=document.getElementById("logF
 document.getElementById("typeSel").innerHTML=FOOD_TYPES.map(t=>`<option>${t}</option>`).join("");
 document.getElementById("emoSel").innerHTML=Object.entries(EMOTIONS).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join("");
 document.getElementById("tasteBoxes").innerHTML=TASTES.map(t=>`<label><input type="checkbox" value="${t}"> ${t==="salty"?"salty / savoury":t}</label>`).join("");
+document.getElementById("tasteBoxes").addEventListener("change",ev=>{ if(ev.target.checked) document.querySelectorAll("#tasteBoxes input").forEach(c=>{ if(c!==ev.target) c.checked=false; }); });
+function syncSub(){ const m=document.getElementById("mainSel").value; document.querySelectorAll("#tasteBoxes input").forEach(c=>{ const same=c.value===m; c.closest("label").style.display=same?"none":""; if(same) c.checked=false; }); }
+document.getElementById("mainSel").addEventListener("change",syncSub); syncSub();
 form.intensity.addEventListener("input",()=>document.getElementById("intVal").textContent=form.intensity.value);
 function openModal(tab){ modal.classList.add("on"); setTab(tab||"log"); const n=new Date(); form.date.value=ymd(n); form.time.value=pad(n.getHours())+":"+pad(n.getMinutes()); }
 function setTab(t){ document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t)); form.style.display=t==="log"?"grid":"none"; document.getElementById("pastePane").style.display=t==="paste"?"block":"none"; }
@@ -839,7 +842,7 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setTab(b.data
 document.getElementById("btnAdd").onclick=()=> me? openModal("log") : openSign(()=>openModal("log"));
 document.querySelectorAll(".cancel").forEach(b=>b.onclick=()=>modal.classList.remove("on"));
 form.addEventListener("submit",async ev=>{ ev.preventDefault();
-  const e={ date:form.date.value||ymd(new Date()), time:mins(form.time.value), food:form.food.value.trim(), type:form.type.value, tastes:[form.main.value].concat([...document.querySelectorAll("#tasteBoxes input:checked")].map(c=>c.value).filter(v=>v!==form.main.value)).slice(0,3),
+  const e={ date:form.date.value||ymd(new Date()), time:mins(form.time.value), food:form.food.value.trim(), type:form.type.value, tastes:[form.main.value].concat([...document.querySelectorAll("#tasteBoxes input:checked")].map(c=>c.value).filter(v=>v!==form.main.value)).slice(0,2),
     spicy:form.spicy.checked, emotion:form.emotion.value, intensity:+form.intensity.value, ate:form.ate.checked, story:form.story.value.trim() };
   if(!e.food) return; setStatus("Saving…");
   try{ await addCravings([e]); }catch(err){ console.error(err); setStatus("Couldn't save. Check your connection and try again."); return; }
@@ -871,7 +874,7 @@ function parsePasted(text){
     let spicy = /spic|hot|chil/.test(tl.join(" ")) || /^(y|yes|true|1|x)$/i.test(g(ci.spicy));
     tl=tl.map(t=>(t.startsWith("um")||t.startsWith("mush"))?"umami":t.startsWith("sav")?"salty":t.startsWith("sw")?"sweet":t.startsWith("sa")?"salty":t.startsWith("so")?"sour":t.startsWith("bi")?"bitter":(t.startsWith("um")||t.startsWith("sav"))?"umami":null).filter((t,i,a)=>t&&a.indexOf(t)===i);
     const ateRaw=g(ci.ate).toLowerCase();
-    rows.push({date, time:mins(g(ci.time)), food, type:g(ci.type)||"—", tastes:tl.length?tl:["sweet"], spicy, emotion:normEmotion(g(ci.emotion)),
+    rows.push({date, time:mins(g(ci.time)), food, type:g(ci.type)||"—", tastes:tl.length?tl.slice(0,2):["sweet"], spicy, emotion:normEmotion(g(ci.emotion)),
       intensity:Math.max(1,Math.min(5,parseInt(g(ci.intensity))||3)), ate: !(/^(n|no|false|0|resisted)/.test(ateRaw)), story:g(ci.story)});
   }
   return {rows, skipped};
