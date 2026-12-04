@@ -803,7 +803,7 @@ function buildKey(){
     <div class="knote2">${demo("salty",{tastes:["salty","sweet"],emotion:"sad"})}<span>Line inside = a second taste in a layered dish (main taste outside)</span></div>
     <div class="knote2"><span class="sizes"><i></i><i></i><i></i></span><span>Bigger = stronger pull</span></div>
     <div class="knote2">${demo("sweet",{ate:false,emotion:"sad"})}<span>Hollow = wanted it, didn't eat it</span></div>
-    <p class="knote">Shapes: taste–shape research (Velasco, Spence et al.): round reads sweet, angular reads sour, bitter, salty. Colours: 30-nation colour–emotion study (Jonauskaite et al., 2020); green, blue and orange are my own picks.</p>`;
+`;
   k.querySelectorAll(".krow").forEach(b=>b.onclick=()=>{ const set=b.dataset.k==="t"?fT:fE; const v=b.dataset.v; set.has(v)?set.delete(v):set.add(v); hover=null; hideCard(); refreshKey(); });
   document.getElementById("clearF").onclick=()=>{ fT.clear(); fE.clear(); refreshKey(); };
   refreshKey();
