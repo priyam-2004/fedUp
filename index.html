@@ -346,8 +346,12 @@ const API = {
   headers(){ const h={apikey:CONFIG.key,"Content-Type":"application/json"}; if(CONFIG.key.startsWith("eyJ")) h.Authorization="Bearer "+CONFIG.key; return h; },
   async rpc(fn, body){ const r=await fetch(CONFIG.url.replace(/\/$/,"")+"/rest/v1/rpc/"+fn,{method:"POST",headers:this.headers(),body:JSON.stringify(body)});
     if(!r.ok) throw new Error(await r.text()); const t=await r.text(); return t?JSON.parse(t):null; },
-  async everyone(){ const r=await fetch(CONFIG.url.replace(/\/$/,"")+"/rest/v1/public_cravings?select=*&order=date.asc,time_min.asc&limit=50000",{headers:this.headers()});
-    if(!r.ok) throw new Error(await r.text()); return (await r.json()).map(fromRow); },
+  async everyone(){ // Supabase sends at most 1000 rows per request, so fetch in pages
+    const out=[], step=1000;
+    for(let from=0; from<200000; from+=step){
+      const r=await fetch(CONFIG.url.replace(/\/$/,"")+"/rest/v1/public_cravings?select=*&order=date.asc,time_min.asc,id.asc&offset="+from+"&limit="+step,{headers:this.headers()});
+      if(!r.ok) throw new Error(await r.text()); const rows=await r.json(); out.push(...rows); if(rows.length<step) break; }
+    return out.map(fromRow); },
 };
 function fromRow(r){ return {id:r.id, date:String(r.date).slice(0,10), time:r.time_min, food:r.food, type:r.food_type||"—", tastes:(r.tastes&&r.tastes.length)?r.tastes.slice(0,2):["sweet"],
   spicy:!!r.spicy, emotion:EMOTIONS[r.emotion]?r.emotion:normEmotion(r.emotion), intensity:r.intensity||3, ate:r.ate!==false, story:r.story||""}; }
